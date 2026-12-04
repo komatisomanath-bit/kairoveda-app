@@ -1,0 +1,6 @@
+{
+  "name": "KairoVeda",
+  "description": "KairoVeda Personal Edition • Private AI Studio unifying Deep Multi-AI Research, Live Voice Calling, Interactive Agent Chat, Dual-Video Comparison Arena, and 24-Hour Auto-Archive.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
