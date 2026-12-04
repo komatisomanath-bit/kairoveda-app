@@ -66,6 +66,19 @@ async function startServer() {
     res.json({ ok: true, service: 'kairoveda', timestamp: Date.now() });
   });
 
+  // Compatibility alias for ChatGPT browser extension / webhook ingest
+  app.post('/api/ingest', async (req, res) => {
+    const body = req.body as { query?: string; chatgpt_answer?: string; question?: string; contextText?: string };
+    const question = (body.question || body.query || '').trim();
+    const contextText = (body.contextText || body.chatgpt_answer || '').trim();
+    if (!question) {
+      res.status(400).json({ error: 'Question/query is required.' });
+      return;
+    }
+    const comparison = await fallbackDualVideo(question, contextText, 'arena');
+    res.json(comparison);
+  });
+
   // 1. Multi-turn Interactive Agent Chat
   app.post('/api/chat', async (req, res) => {
     try {
