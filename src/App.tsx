@@ -102,6 +102,54 @@ export default function App() {
     return () => window.clearInterval(interval);
   }, []);
 
+  // Sync live 24/7 Autonomous Idea Research & ChatGPT-synced videos from server
+  const syncFeedFromServer = useCallback(async () => {
+    try {
+      const res = await fetch('/api/feed');
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        comparisons?: DualVideoComparison[];
+        researchReports?: ResearchReport[];
+      };
+      if (Array.isArray(data.comparisons) && data.comparisons.length > 0) {
+        setComparisons((prev) => {
+          const seen = new Set(data.comparisons!.map((c) => c.id));
+          const merged = [...data.comparisons!, ...prev.filter((p) => !seen.has(p.id))];
+          return merged.slice(0, 80);
+        });
+      }
+      if (Array.isArray(data.researchReports) && data.researchReports.length > 0) {
+        setResearchReports((prev) => {
+          const seen = new Set(data.researchReports!.map((r) => r.id));
+          const merged = [...data.researchReports!, ...prev.filter((p) => !seen.has(p.id))];
+          return merged.slice(0, 80);
+        });
+      }
+    } catch {
+      // Offline / background ignore
+    }
+  }, []);
+
+  useEffect(() => {
+    void syncFeedFromServer();
+    const feedTimer = window.setInterval(() => {
+      void syncFeedFromServer();
+    }, 15_000);
+    return () => window.clearInterval(feedTimer);
+  }, [syncFeedFromServer]);
+
+  const handleRunAutoResearchNow = useCallback(async () => {
+    setIsGeneratingVideo(true);
+    try {
+      const res = await fetch('/api/auto-research/run', { method: 'POST' });
+      if (res.ok) {
+        await syncFeedFromServer();
+      }
+    } finally {
+      setIsGeneratingVideo(false);
+    }
+  }, [syncFeedFromServer]);
+
   // Partition comparisons dynamically: < 24h in Home (24h), >= 24h in After 24h Archive
   const homeComparisons = useMemo(
     () =>
@@ -339,15 +387,26 @@ export default function App() {
             <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div className="space-y-1">
                 <p className="text-xs font-medium text-botanical-800">
-                  Personal Edition • Private AI Studio · Home (24h)
+                  Personal Edition • 24/7 Autonomous Idea Researcher &amp; Problem-Solver · Home (24h)
                 </p>
                 <h1 className="font-display text-2xl sm:text-4xl font-extrabold tracking-tight text-neutral-950 [text-wrap:balance]">
                   Dual-Video Comparison Arena
                 </h1>
               </div>
-              <p className="text-xs text-neutral-500 font-mono tabular-nums">
-                {homeComparisons.length} active in last 24h · {archiveComparisons.length} in archive
-              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  disabled={isGeneratingVideo}
+                  onClick={() => void handleRunAutoResearchNow()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-botanical-800 hover:bg-botanical-900 disabled:opacity-50 text-white text-xs font-semibold px-3.5 py-2 transition cursor-pointer"
+                >
+                  <FlaskConical className="w-3.5 h-3.5" />
+                  <span>{isGeneratingVideo ? 'Solving...' : 'Solve Next Problem Now (24/7)'}</span>
+                </button>
+                <p className="text-xs text-neutral-500 font-mono tabular-nums">
+                  {homeComparisons.length} active in 24h · {archiveComparisons.length} archived
+                </p>
+              </div>
             </div>
 
             {/* Active 24h Comparison Switcher */}

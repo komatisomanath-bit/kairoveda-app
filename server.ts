@@ -14,6 +14,13 @@ import {
   fallbackDualVideo,
   fallbackEdgeTtsWav,
 } from './fallbackEngine.js';
+import {
+  getFeed,
+  addComparisonToFeed,
+  addResearchToFeed,
+  runAutonomousResearchCycle,
+  startAutonomousScheduler,
+} from './autonomousResearcher.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -66,6 +73,21 @@ async function startServer() {
     res.json({ ok: true, service: 'kairoveda', timestamp: Date.now() });
   });
 
+  // Autonomous 24/7 Feed (Main Research + Auto-Solved Problems + ChatGPT Synced Videos)
+  app.get('/api/feed', (_req, res) => {
+    res.json(getFeed());
+  });
+
+  app.post('/api/auto-research/run', async (_req, res) => {
+    try {
+      const result = await runAutonomousResearchCycle();
+      res.json(result);
+    } catch (err) {
+      const formatted = formatApiError(err);
+      res.status(formatted.status).json({ error: formatted.message });
+    }
+  });
+
   // Compatibility alias for ChatGPT browser extension / webhook ingest
   app.post('/api/ingest', async (req, res) => {
     const body = req.body as { query?: string; chatgpt_answer?: string; question?: string; contextText?: string };
@@ -76,6 +98,7 @@ async function startServer() {
       return;
     }
     const comparison = await fallbackDualVideo(question, contextText, 'arena');
+    addComparisonToFeed(comparison);
     res.json(comparison);
   });
 
@@ -286,6 +309,7 @@ ${groundedText}`,
     } catch {
       const q = ((req.body as { query?: string })?.query || '').trim();
       const result = await fallbackResearch(q);
+      addResearchToFeed(result);
       res.json(result);
     }
   });
@@ -478,6 +502,7 @@ Produce TWO distinctly structured explainer video decks:
         body?.contextText || '',
         body?.source || 'arena'
       );
+      addComparisonToFeed(comparison);
       res.json(comparison);
     }
   });
@@ -821,6 +846,7 @@ Produce TWO distinctly structured explainer video decks:
 
   server.listen(PORT, '0.0.0.0', () => {
     console.log(`KairoVeda server running on http://0.0.0.0:${PORT}`);
+    startAutonomousScheduler();
   });
 }
 
